@@ -10,7 +10,7 @@ from datetime import timedelta
 from django.db.models import prefetch_related_objects
 from django.utils import timezone
 from .services.promocoes import salvar_promocao
-from .services.dar_preco import obter_precos_atuais
+from .services.precos import obter_precos_atuais
 from .services.mesas import status_atual
 from .permissoes import tem_permissao
 from .validadores import validar_cpf, validar_telefone
@@ -600,6 +600,10 @@ class SolicitacaoSerializer(serializers.ModelSerializer):
         source='comanda.mesa_id',
         read_only=True,
     )
+    numero_mesa = serializers.IntegerField(
+        source='comanda.mesa.numero_mesa',
+        read_only=True,
+    )
     class Meta:
         model = Solicitacao
         fields = [
@@ -609,13 +613,33 @@ class SolicitacaoSerializer(serializers.ModelSerializer):
             'data_solicitacao',
             'comanda',
             'mesa',
+            'numero_mesa',
         ]
         read_only_fields = [
             'id',
             'status',
             'data_solicitacao',
             'mesa',
+            'numero_mesa',
         ]
+
+class ComandaConsultaSerializer(serializers.ModelSerializer):
+    mesa = serializers.IntegerField(source="mesa_id", read_only=True)
+    numero_mesa = serializers.IntegerField(source="mesa.numero_mesa", read_only=True)
+    pedidos = PedidoComandaSerializer(many=True, read_only=True)
+    total = serializers.SerializerMethodField()
+    class Meta:
+        model = Comanda
+        fields = ["id", "mesa", "numero_mesa", "pedidos", "total"]
+
+    def get_total(self, obj):
+        total = Decimal("0.00")
+
+        for pedido in obj.pedidos.all():
+            for item_pedido in pedido.itens_pedido.all():
+                total += item_pedido.preco * item_pedido.quantidade
+
+        return f"{total:.2f}"
 
 class PagamentoSerializer(serializers.ModelSerializer):
     class Meta:
