@@ -251,9 +251,17 @@ export default function App() {
         setItensComanda(itens);
         setErroComanda("");
       } catch (erro) {
-        // Sem comanda ativa a lista fica vazia; em falha de conexão mantém os
-        // itens já carregados e avisa, para a comanda não parecer zerada.
-        if (erro.status === 404) setItensComanda([]);
+        if (erro.status === 404) {
+          // O garçom finalizou a comanda: libera o tablet para o próximo cliente.
+          localStorage.removeItem("comandaAtiva");
+          localStorage.removeItem("id_comanda");
+          setItensComanda([]);
+          setItensPedido([]);
+          setErroComanda("");
+          setPaginaAtual("/");
+          return;
+        }
+        // Em falha de conexão mantém os itens já carregados e avisa.
         setErroComanda(mensagemDoErro(erro));
       }
     };
