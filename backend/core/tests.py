@@ -348,7 +348,7 @@ class ComportamentoDasViewsTests(TestCase):
     # Histórico
 
     def test_historico_filtra_por_garcom_e_data(self):
-        self.criar_comanda(ativa=False)
+        self.criar_comanda(ativa=False, data_fechamento=timezone.now())
         hoje = timezone.localdate().isoformat()
 
         resposta = self.gerencia.get(
@@ -358,6 +358,47 @@ class ComportamentoDasViewsTests(TestCase):
 
         self.assertEqual(len(resposta.data), 1)
         self.assertEqual(len(vazia.data), 0)
+
+    def test_historico_filtra_pela_data_de_fechamento(self):
+        # Aberta ontem e fechada hoje: conta como hoje, não como ontem.
+        agora = timezone.now()
+        comanda = self.criar_comanda(ativa=False, data_fechamento=agora)
+        Comanda.objects.filter(id=comanda.id).update(data_abertura=agora - dt.timedelta(days=1))
+        hoje = timezone.localdate()
+        ontem = (hoje - dt.timedelta(days=1)).isoformat()
+
+        de_hoje = self.gerencia.get(
+            "/api/historico/comandas/", {"data_inicio": hoje.isoformat(), "data_fim": hoje.isoformat()},
+        )
+        de_ontem = self.gerencia.get("/api/historico/comandas/", {"data_inicio": ontem, "data_fim": ontem})
+
+        self.assertEqual([c["id"] for c in de_hoje.data], [comanda.id])
+        self.assertEqual(len(de_ontem.data), 0)
+
+    def test_historico_ignora_comandas_ativas(self):
+        self.criar_comanda(ativa=True)
+
+        resposta = self.gerencia.get("/api/historico/comandas/")
+
+        self.assertEqual(len(resposta.data), 0)
+
+    def test_historico_ordena_pelo_fechamento_mais_recente(self):
+        agora = timezone.now()
+        antiga = self.criar_comanda(ativa=False, data_fechamento=agora - dt.timedelta(hours=2))
+        recente = self.criar_comanda(ativa=False, data_fechamento=agora)
+        # A mais recente no fechamento foi aberta antes da outra.
+        Comanda.objects.filter(id=recente.id).update(data_abertura=agora - dt.timedelta(hours=5))
+
+        resposta = self.gerencia.get("/api/historico/comandas/")
+
+        self.assertEqual([c["id"] for c in resposta.data], [recente.id, antiga.id])
+
+    def test_historico_rejeita_data_invalida(self):
+        for valor in ("ontem", "2026-02-30"):
+            resposta = self.gerencia.get("/api/historico/comandas/", {"data_inicio": valor})
+
+            self.assertEqual(resposta.status_code, 400)
+            self.assertIn("data_inicio", resposta.data)
 
 
 class TratamentoDeErrosTests(TestCase):
