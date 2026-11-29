@@ -7,13 +7,20 @@ export default function CardProduto({ produto, onClick }) {
   } = produto;
   const detalheProduto = detalhe || (volume_ml != null ? `${volume_ml} ml` : "");
   const emPromocao = promocao_atual && paraCentavos(preco_atual) < paraCentavos(preco_unitario);
+  const disponivel = produto.disponivel !== false;
 
   return (
     <button
       type="button"
       onClick={() => onClick?.(produto)}
+      disabled={!disponivel}
+      aria-disabled={!disponivel}
       aria-label={`Ver detalhes de ${nome}`}
-      className="flex min-h-52 w-full cursor-pointer items-stretch overflow-hidden rounded-lg border border-hover bg-destaque text-left text-header shadow-sm transition-all focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hover active:scale-[0.99]"
+      className={`flex min-h-52 w-full items-stretch overflow-hidden rounded-lg border border-hover bg-destaque text-left text-header shadow-sm transition-all focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-hover ${
+        disponivel
+          ? "cursor-pointer active:scale-[0.99]"
+          : "cursor-not-allowed opacity-60 grayscale"
+      }`}
     >
       <img
         src={imagem || "/media/itens/default.png"}
@@ -36,7 +43,9 @@ export default function CardProduto({ produto, onClick }) {
           <span className="shrink-0 truncate text-sm text-header/70">{detalheProduto}</span>
         )}
 
-        <span className="text-sm text-header/70">Disponível</span>
+        <span className="text-sm text-header/70">
+          {disponivel ? "Disponível" : "Indisponível"}
+        </span>
 
         <div className="mt-auto shrink-0">
           {emPromocao && (

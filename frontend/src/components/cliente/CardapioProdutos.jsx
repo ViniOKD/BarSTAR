@@ -20,7 +20,6 @@ export default function CardapioProdutos({ tipoCategoria, nomePagina, onAdiciona
       try {
         const parametros = new URLSearchParams({
           tipo_categoria: tipoCategoria,
-          disponivel: "true",
         });
         const resposta = await fetch(`/api/itens/?${parametros}`, {
           signal: controller.signal,
@@ -68,9 +67,11 @@ export default function CardapioProdutos({ tipoCategoria, nomePagina, onAdiciona
       produtos.map((produto) => [produto.categoria.id, produto.categoria])
     ).values(),
   ];
-  const produtosFiltrados = produtos.filter(
-    (produto) => categoriaSelecionada === "" || produto.categoria.id === categoriaSelecionada
-  );
+  const produtosFiltrados = produtos
+    .filter(
+      (produto) => categoriaSelecionada === "" || produto.categoria.id === categoriaSelecionada
+    )
+    .sort((a, b) => Number(a.disponivel === false) - Number(b.disponivel === false));
 
   return (
     <>
@@ -90,7 +91,7 @@ export default function CardapioProdutos({ tipoCategoria, nomePagina, onAdiciona
           </div>
         </>
       ) : (
-        !erro && <p>Nenhum item disponível em {nomePagina}.</p>
+        !erro && <p>Nenhum item em {nomePagina}.</p>
       )}
 
       {(produtoSelecionado || itemEmEdicao) && (
