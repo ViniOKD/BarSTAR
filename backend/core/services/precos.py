@@ -8,7 +8,6 @@ CENTAVO = Decimal("0.01")
 
 
 def calcular_preco_final(preco_original, desconto_percentual):
-    # Decimal faz a conta exata com dinheiro; float erraria em valores como 0.1 + 0.2.
     # O percentual passa por str porque é guardado como float no banco.
     original = Decimal(preco_original)
     percentual = Decimal(str(desconto_percentual))
@@ -54,10 +53,7 @@ def obter_precos_atuais(itens, agora=None):
         id_item = participante.item_id
         if id_item in promocoes:
             raise ValidationError({
-                "erro": (
-                    f"O produto #{id_item} está em promoções sobrepostas."
-                )
-            })
+                "erro": (f"O produto #{id_item} está em promoções sobrepostas.")})
 
         promocoes[id_item] = participante.promocao
 
@@ -70,17 +66,25 @@ def obter_precos_atuais(itens, agora=None):
 
         if promocao:
             try:
-                preco = calcular_preco_final(
-                    item.preco_unitario,
-                    promocao.desconto_percentual,
-                )
+                preco = calcular_preco_final(item.preco_unitario,promocao.desconto_percentual,)
             except ValueError as erro:
-                raise ValidationError({
-                    "erro": f"{item.nome}: {erro}"
-                })
+                raise ValidationError({"erro": f"{item.nome}: {erro}"})
         precos[item.pk] = {
             "preco_atual": f"{preco:.2f}",
             "promocao": promocao,
         }
 
     return precos
+
+
+def resumo_promocao(promocao):
+    # Dados da promoção que o cliente vê junto do preço; None quando não há promoção.
+    if promocao is None:
+        return None
+
+    return {
+        "id": promocao.pk,
+        "nome": promocao.nome,
+        "desconto_percentual": promocao.desconto_percentual,
+        "data_fim": promocao.data_fim.isoformat(),
+    }

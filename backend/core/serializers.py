@@ -10,7 +10,7 @@ from datetime import timedelta
 from django.db.models import prefetch_related_objects
 from django.utils import timezone
 from .services.promocoes import salvar_promocao
-from .services.precos import obter_precos_atuais
+from .services.precos import obter_precos_atuais, resumo_promocao
 from .services.mesas import status_atual
 from .permissoes import tem_permissao
 from .validadores import validar_cpf, validar_telefone
@@ -344,17 +344,7 @@ class ItemCardapioSerializer(ItemSerializer):
         return self._preco(obj)["preco_atual"]
 
     def get_promocao_atual(self, obj):
-        promocao = self._preco(obj)["promocao"]
-
-        if promocao is None:
-            return None
-
-        return {
-            "id": promocao.pk,
-            "nome": promocao.nome,
-            "desconto_percentual": promocao.desconto_percentual,
-            "data_fim": promocao.data_fim.isoformat(),
-        }
+        return resumo_promocao(self._preco(obj)["promocao"])
 
 class ItensPedidoSerializer(serializers.ModelSerializer):
     item = ItemSerializer(read_only=True)

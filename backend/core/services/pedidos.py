@@ -4,7 +4,7 @@ from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
 
 from core.models import Categoria, Comanda, Cozinha, Funcionario, ItensPedido, ItensPromocao, Pedido, Promocao
-from .precos import obter_precos_atuais
+from .precos import obter_precos_atuais, resumo_promocao
 from .promocoes import bloquear_itens
 
 
@@ -46,11 +46,21 @@ def enviar_pedido(*, comanda_id, itens):
         pk=comanda_id,
         ativa=True,
     )
+    ids_itens = [linha["item_id"] for linha in itens]
 
-    ids_itens = []
-    for linha in itens:
-        ids_itens.append(linha["item_id"])
+    # a ordem dos bloqueios é fixa: comanda, promoções e, por fim, produtos.
+    ids_promocoes = _bloquear_promocoes_vigentes(ids_itens)
+    produtos = bloquear_itens(ids_itens)
 
+    cozinhas = _carregar_cozinhas()
+    destinos = _destinos_dos_produtos(produtos)
+    precos = obter_precos_atuais(produtos.values(), agora=timezone.now())
+
+    _conferir_precos(itens, precos, ids_promocoes)
+    return _criar_pedidos(comanda, itens, produtos, precos, destinos, cozinhas)
+
+
+def _bloquear_promocoes_vigentes(ids_itens):
     # busca os IDs das promoções não removidas e ainda não encerradas.
     ids_promocoes = set(
         ItensPromocao.objects.filter(
@@ -67,19 +77,23 @@ def enviar_pedido(*, comanda_id, itens):
             pk=promocao_id,
         ).first()
 
-    # obtém e bloqueia os produtos usando a função auxiliar.
-    produtos = bloquear_itens(ids_itens)
+    return ids_promocoes
 
-    ids_categorias = []
-    for item in produtos.values():
-        ids_categorias.append(item.categoria_id)
-    categorias = Categoria.objects.in_bulk(ids_categorias)
 
+def _carregar_cozinhas():
     cozinhas = Cozinha.objects.in_bulk(COZINHA_POR_TIPO.values())
     if len(cozinhas) != 2:
         raise ValidationError({
             "erro": "As cozinhas necessárias não estão cadastradas.",
         })
+    return cozinhas
+
+
+def _destinos_dos_produtos(produtos):
+    # Retorna {id_item: id_cozinha}, recusando produtos indisponíveis ou sem tipo válido.
+    categorias = Categoria.objects.in_bulk(
+        [item.categoria_id for item in produtos.values()]
+    )
 
     destinos = {}
     for item in produtos.values():
@@ -98,12 +112,10 @@ def enviar_pedido(*, comanda_id, itens):
             })
         destinos[item.pk] = cozinha_id
 
+    return destinos
 
-    precos = obter_precos_atuais(
-        produtos.values(),
-        agora=timezone.now(),
-    )
 
+def _conferir_precos(itens, precos, ids_promocoes):
     # reúne os itens que precisam de uma nova confirmação do cliente.
     alterados = []
 
@@ -121,29 +133,20 @@ def enviar_pedido(*, comanda_id, itens):
         if not preco_mudou and not promocao_nao_bloqueada:
             continue
 
-        # inclui os dados da promoção na resposta, quando houver.
-        promocao_atual = None
-
-        if promocao is not None:
-            promocao_atual = {
-                "id": promocao.pk,
-                "nome": promocao.nome,
-                "desconto_percentual": promocao.desconto_percentual,
-                "data_fim": promocao.data_fim.isoformat(),
-            }
-
         alterados.append({
             "indice": indice,
             "item_id": linha["item_id"],
             "preco_esperado": preco_esperado,
             "preco_atual": info["preco_atual"],
-            "promocao_atual": promocao_atual,
+            "promocao_atual": resumo_promocao(promocao),
         })
 
     # interrompe o envio e informa os itens que precisam de nova confirmação.
     if alterados:
         raise PrecoAlterado(alterados)
 
+
+def _criar_pedidos(comanda, itens, produtos, precos, destinos, cozinhas):
     # guarda os pedidos criados para cada cozinha: {id_cozinha: pedido}.
     pedidos = {}
 
