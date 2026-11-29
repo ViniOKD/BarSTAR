@@ -7,8 +7,8 @@ export function paraCentavos(valor) {
 }
 
 // 1250 -> "12.50"
-export function deCentavos(centavos) {
-  return (centavos / 100).toFixed(2);
+export function deCentavos(valor) {
+  return Number(valor) / 100;
 }
 
 // Calcula o preço com desconto usando a mesma regra do backend:
