@@ -8,6 +8,10 @@ import ModalConfirmacao from "../comum/ModalConfirmacao.jsx";
 const campoClasse = "w-full border border-gray-300 p-2.5 rounded-md focus:outline-none focus:border-hover bg-white text-header text-sm";
 const rotuloClasse = "block text-xs font-bold mb-1 text-header";
 
+function somenteNumeros(texto) {
+  return texto.replace(/\D/g, "");
+}
+
 // Uma reserva da lista. Clicar nela carrega os dados no formulário para edição.
 function ItemReserva({ reserva, mesas, selecionada, onEditar, onCancelar }) {
   const emGrupo = reserva.mesas_agrupadas_ids.length > 0;
@@ -107,7 +111,11 @@ export default function ModalReservas({ mesa, mesas, onFechar, onSucesso }) {
   }
 
   function alterar(evento) {
-    setFormulario({ ...formulario, [evento.target.name]: evento.target.value });
+    const { name, value } = evento.target;
+    setFormulario((anterior) => ({
+      ...anterior,
+      [name]: name === "cliente_telefone" ? somenteNumeros(value) : value,
+    }));
   }
 
   function alternarMesa(idMesa) {
@@ -205,7 +213,7 @@ export default function ModalReservas({ mesa, mesas, onFechar, onSucesso }) {
 
         <label>
           <span className={rotuloClasse}>Telefone / WhatsApp</span>
-          <input type="text" name="cliente_telefone" placeholder="(00) 00000-0000" value={formulario.cliente_telefone} onChange={alterar} className={campoClasse} />
+          <input type="tel" name="cliente_telefone" inputMode="numeric" placeholder="(00) 00000-0000" value={formulario.cliente_telefone} onChange={alterar} className={campoClasse} />
         </label>
 
         <div className="grid grid-cols-2 gap-3">

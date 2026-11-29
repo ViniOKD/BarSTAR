@@ -44,4 +44,7 @@ def validar_telefone(valor):
     if len(numeros) < 10:
         raise serializers.ValidationError("O número de telefone informado é inválido. Inclua o DDD.")
 
+    if len(numeros) > 11:
+        raise serializers.ValidationError("O número de telefone informado é inválido. Use no máximo 11 dígitos.")
+
     return numeros

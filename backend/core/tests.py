@@ -276,6 +276,33 @@ class ComportamentoDasViewsTests(TestCase):
         self.assertEqual(resposta.data["mensagem"], "Reserva criada com sucesso!")
         self.assertTrue(Reserva.objects.filter(mesa=self.mesa).exists())
 
+    def test_reservar_telefone_com_poucos_digitos_e_recusado(self):
+        dados = self.dados_reserva()
+        dados["cliente_telefone"] = "12"
+
+        resposta = self.gerencia.post(f"/api/mesas/{self.mesa.id}/reservar/", dados, format="json")
+
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn("cliente_telefone", resposta.data)
+
+    def test_reservar_telefone_com_mais_de_11_digitos_e_recusado(self):
+        dados = self.dados_reserva()
+        dados["cliente_telefone"] = "449999900001"
+
+        resposta = self.gerencia.post(f"/api/mesas/{self.mesa.id}/reservar/", dados, format="json")
+
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn("cliente_telefone", resposta.data)
+
+    def test_reservar_telefone_com_letras_e_recusado(self):
+        dados = self.dados_reserva()
+        dados["cliente_telefone"] = "(41) abc-9999"
+
+        resposta = self.gerencia.post(f"/api/mesas/{self.mesa.id}/reservar/", dados, format="json")
+
+        self.assertEqual(resposta.status_code, 400)
+        self.assertIn("cliente_telefone", resposta.data)
+
     def test_reservar_mesa_inativa(self):
         mesa = self.criar_mesa(63, status=Mesa.Status.INATIVA)
 

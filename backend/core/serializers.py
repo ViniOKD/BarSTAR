@@ -182,7 +182,11 @@ class ReservaSerializer(serializers.ModelSerializer):
         model = Reserva
         fields = ['id', 'mesa','mesas_agrupadas_ids', 'cliente_nome', 'cliente_telefone', 'data_reserva', 'hora_reserva']
         read_only_fields = ['mesa']
-        
+
+    def validate_cliente_telefone(self, value):
+        # Telefone é opcional na reserva; quando informado, exige DDD (10 ou 11 dígitos).
+        return validar_telefone(value) if value else value
+
     def validate(self, data):
         # Monta a data e hora informadas em um objeto datetime completo
         data_reserva = data.get('data_reserva')
