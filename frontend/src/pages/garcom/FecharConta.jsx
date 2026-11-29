@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import formatarPreco from "../../utils/formatarPreco";
 import { deCentavos, paraCentavos } from "../../utils/valores";
+import { requisicaoApi } from "../../utils/api";
 
 const formasPagamento = [
   { id: "DINHEIRO", nome: "Dinheiro"},
@@ -95,27 +96,16 @@ export default function FecharConta({ solicitacao, onVoltar }) {
     const valorPagamento = (total / 100).toFixed(2);
 
         // Envia a confirmação do pagamento para o Django.
-    const resposta = await fetch(
+    await requisicaoApi(
       `/api/mesas/${solicitacao.mesa}/comanda/confirmar-pagamento/`,
       {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
         body: JSON.stringify({
           valor: valorPagamento,
           forma_pagamento: formaPagamento,
         }),
       }
     );
-
-    const dados = await resposta.json();
-
-    if (!resposta.ok) {
-      throw new Error(
-        dados.erro || "Não foi possível registrar o pagamento."
-      );
-    }
 
     // Pagamento registrado 
     setFechamentoConfirmado(true);
