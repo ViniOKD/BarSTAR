@@ -29,6 +29,7 @@ import PainelGarcom from "./pages/garcom/PainelGarcom";
 import SolicitacoesGarcom from "./pages/garcom/SolicitacoesGarcom";
 import PedidosGarcom from "./pages/garcom/PedidosGarcom";
 import { SidebarGarcom } from "./components/garcom/SidebarGarcom";
+import FecharConta from "./pages/garcom/FecharConta";
 import ModalProduto from "./components/cliente/ModalProduto";
 
 const telasGerente = {
@@ -74,6 +75,7 @@ export default function App() {
   // Resultado do botão "Chamar garçom"; some sozinho depois de alguns segundos.
   const [avisoAtendimento, setAvisoAtendimento] = useMensagemTemporaria(4000);
   const [solicitacoesPendentes, setSolicitacoesPendentes] = useState([]);
+  const [solicitacaoFechamento, setSolicitacaoFechamento] = useState(null);
   const [pedidosPendentes, setPedidosPendentes] = useState(0);
   const operacaoPedido = useRef(false);
 
@@ -205,12 +207,21 @@ export default function App() {
         }),
       });
 
-      setAvisoAtendimento("Solicitação enviada! Aguarde o garçom.");
+    setAvisoAtendimento("Solicitação enviada! Aguarde o garçom.");
     } catch (erro) {
       setAvisoAtendimento(mensagemDoErro(erro));
     }
   }
 
+  function abrirTelaFechamento(solicitacao) {
+    setSolicitacaoFechamento(solicitacao);
+    setPaginaAtual("/garcom/fechar-conta");
+  }
+
+  function voltarParaSolicitacoes() {
+    setSolicitacaoFechamento(null);
+    setPaginaAtual("/garcom/solicitacoes");
+  }
   // Consulta a API enquanto a tela da comanda estiver aberta.
   useEffect(() => {
     if (paginaAtual !== "/comanda") return;
@@ -254,33 +265,36 @@ export default function App() {
     return () => clearInterval(intervalo);
   }, [paginaAtual]);
 
-useEffect(() => {
-  if (!Object.hasOwn(telasGarcom, paginaAtual)) return;
+  useEffect(() => {
+    const estaNaAreaGarcom =
+      Object.hasOwn(telasGarcom, paginaAtual) ||
+      paginaAtual === "/garcom/fechar-conta";
 
-  async function buscarSolicitacoes() {
-    try {
-      const resposta = await fetch("/api/solicitacoes/");
+    if (!estaNaAreaGarcom) return;
+    async function buscarSolicitacoes() {
+      try {
+        const resposta = await fetch("/api/solicitacoes/");
 
-      if (!resposta.ok) {
-        throw new Error("Não foi possível consultar as solicitações.");
+        if (!resposta.ok) {
+          throw new Error("Não foi possível consultar as solicitações.");
+        }
+
+        const dados = await resposta.json();
+
+        const lista = Array.isArray(dados)
+          ? dados
+          : dados.results ?? [];
+
+        const pendentes = lista.filter(
+          solicitacao => solicitacao.status === "PENDENTE"
+        );
+
+        setSolicitacoesPendentes(pendentes);
+
+      } catch (erro) {
+        console.error("Erro ao consultar solicitações:", erro);
       }
-
-      const dados = await resposta.json();
-
-      const lista = Array.isArray(dados)
-        ? dados
-        : dados.results ?? [];
-
-      const pendentes = lista.filter(
-        solicitacao => solicitacao.status === "PENDENTE"
-      );
-
-      setSolicitacoesPendentes(pendentes);
-
-    } catch (erro) {
-      console.error("Erro ao consultar solicitações:", erro);
     }
-  }
 
   async function buscarPedidosProntos() {
   try {
@@ -315,8 +329,8 @@ useEffect(() => {
     buscarPedidosProntos();
   }, 5000);
 
-  return () => clearInterval(intervalo);
-}, [paginaAtual]);
+    return () => clearInterval(intervalo);
+  }, [paginaAtual]);
 
   // Verifica se o usuário está na tela inicial/abertura de comanda
   const isTelaInicial = paginaAtual === "/" || paginaAtual === "/abrir-comanda";
@@ -346,12 +360,38 @@ useEffect(() => {
     );
   }
 
-  if (Object.hasOwn(telasGarcom, paginaAtual)) {
+  // Telas do garçom
+  if (paginaAtual === "/garcom/fechar-conta") {
     return (
       <RotaProtegida cargos={["GARCOM", "GERENTE"]}>
         <SidebarGarcom paginaAtual={paginaAtual} quantidadePendentes={solicitacoesPendentes.length} quantidadePedidosPendentes={pedidosPendentes}/>
         <main className="ml-64 min-h-screen bg-fundo p-8">
-          {telasGarcom[paginaAtual]}
+          <FecharConta
+            solicitacao={solicitacaoFechamento}
+            onVoltar={voltarParaSolicitacoes}
+          />
+        </main>
+      </RotaProtegida>
+    );
+  }
+  
+    if (Object.hasOwn(telasGarcom, paginaAtual)) {
+    return (
+      <RotaProtegida cargos={["GARCOM", "GERENTE"]}>
+        <SidebarGarcom
+          paginaAtual={paginaAtual}
+          quantidadePendentes={solicitacoesPendentes.length}
+          quantidadePedidosPendentes={pedidosPendentes}
+        />
+
+        <main className="ml-64 min-h-screen bg-fundo p-8">
+          {paginaAtual === "/garcom/solicitacoes" ? (
+            <SolicitacoesGarcom
+              onFecharConta={abrirTelaFechamento}
+            />
+          ) : (
+            telasGarcom[paginaAtual]
+          )}
         </main>
       </RotaProtegida>
     );

@@ -1,7 +1,7 @@
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 from .models import (
-    Gerente, Funcionario, Mesa, Cozinha, Categoria, Item, Pedido, ItensPedido, Promocao, ItensPromocao, Comanda, Solicitacao, Reserva)
+    Gerente, Funcionario, Mesa, Cozinha, Categoria, Item, Pedido, ItensPedido, Promocao, ItensPromocao, Comanda, Solicitacao, Reserva, Pagamento)
 from decimal import Decimal
 import phonenumbers
 from django.db.models import Q
@@ -662,6 +662,21 @@ class ComandaConsultaSerializer(serializers.ModelSerializer):
 
         return f"{total:.2f}"
 
+class PagamentoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Pagamento
+        fields = [
+            'id',
+            'comanda',
+            'valor',
+            'forma_pagamento'
+        ]
+        read_only_fields= ['id','comanda']
+
+    def validate_valor(self, value):
+        if value <= 0:
+            raise serializers.ValidationError('O preço deve ser maior que zero.')
+        return value
 
 class HistoricoComandaSerializer(serializers.ModelSerializer):
     mesa_numero = serializers.IntegerField(source="mesa.numero_mesa", read_only=True)

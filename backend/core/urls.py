@@ -5,7 +5,7 @@ from .views import (    HistoricoComandasView, RecomendacoesClienteView, Reserva
     ItensPedidoViewSet, AbrirComandaView, ItensPromocaoViewSet,
     PromocaoViewSet, ConsultarComandaView, MesaPorNumeroView, EnviarPedidoView,
     SolicitacaoViewSet, LoginView, LogoutView, SessaoView, ComandasGarcomView, DashboardGerenteView,
-    RelatorioVendasView,
+    RelatorioVendasView, ConfirmarPagamentoView
 )
 
 router = DefaultRouter()
@@ -31,6 +31,7 @@ urlpatterns = [
     path('mesas/<int:id_mesa>/abrir-comanda/', AbrirComandaView.as_view(), name='abrir-comanda'),
     path('mesas/<int:id_mesa>/comanda/',ConsultarComandaView.as_view(),name='consultar-comanda'),
     path('enviar-pedido/', EnviarPedidoView.as_view(), name='enviar-pedido'),
+    path('mesas/<int:id_mesa>/comanda/confirmar-pagamento/',ConfirmarPagamentoView.as_view(),name= 'confirmar-pagamento'),
     path("garcom/comandas/", ComandasGarcomView.as_view(), name="comandas-garcom"),
     path("gerente/dashboard/", DashboardGerenteView.as_view(), name="dashboard-gerente"),
     path("gerente/relatorio-vendas/", RelatorioVendasView.as_view(), name="relatorio-vendas"),
