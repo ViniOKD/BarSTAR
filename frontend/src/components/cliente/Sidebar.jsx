@@ -2,7 +2,6 @@ import { useState } from "react";
 import logo from "../../assets/logo.svg";
 
 const linksPrincipais = [
-  { nome: "Início", href: "/" },
   { nome: "Cardápio", href: "/cardapio" },
   { nome: "Promoções", href: "/promocoes" },
 ];
