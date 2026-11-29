@@ -4,6 +4,21 @@ import ModalProduto from "../../components/cliente/ModalProduto";
 
 const intervaloAtualizacao = 5000;
 
+// Mantém o mesmo shape das cards: a API de promoções não traz preco_atual.
+function produtoComPromocao(produto, promo) {
+  const precoUnitario = Number(produto.preco_unitario);
+  const precoAtual = produto.preco_atual != null
+    ? Number(produto.preco_atual)
+    : precoUnitario * (1 - (promo.desconto_percentual || 0) / 100);
+
+  return {
+    ...produto,
+    promocao_atual: promo,
+    preco_unitario: precoUnitario.toFixed(2),
+    preco_atual: precoAtual.toFixed(2),
+  };
+}
+
 // Sub-componente para a área da promoção 
 function SecaoPromocao({ promo, onClickProduto }) {
   const [aberto, setAberto] = useState(true);
@@ -63,22 +78,10 @@ function SecaoPromocao({ promo, onClickProduto }) {
             
             if (!produto || produto.preco_unitario == null) return null;
 
-            const precoUnitarioNum = Number(produto.preco_unitario);
-            const precoAtualNum = produto.preco_atual != null 
-              ? Number(produto.preco_atual)
-              : precoUnitarioNum * (1 - (promo.desconto_percentual || 0) / 100);
-
-            const produtoComDesconto = {
-              ...produto,
-              promocao_atual: promo,
-              preco_unitario: precoUnitarioNum.toFixed(2),
-              preco_atual: precoAtualNum.toFixed(2)
-            };
-
             return (
               <CardProduto 
                 key={produto.id || index} 
-                produto={produtoComDesconto} 
+                produto={produtoComPromocao(produto, promo)} 
                 onClick={onClickProduto} 
               />
             );
@@ -134,7 +137,7 @@ export default function PromocoesCliente({
               const prod = ip.item || ip; 
               return prod.id === atual.id;
             });
-            if (achou) return achou.item || achou;
+            if (achou) return produtoComPromocao(achou.item || achou, promo);
           }
           return null;
         });
