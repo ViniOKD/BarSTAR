@@ -66,22 +66,16 @@ export default function FecharConta({ solicitacao, onVoltar }) {
   // Calcula o valor total utilizando centavos.
   const total = itens.reduce(
     (soma, item) =>
-      soma +
-      BigInt(paraCentavos(item.preco)) * BigInt(item.quantidade),
-    0n
+      soma + paraCentavos(item.preco) * Number(item.quantidade),
+    0
   );
 
   // Converte o valor recebido para centavos.
   const recebidoEmCentavos = valorRecebido.trim()
-    ? BigInt(paraCentavos(valorRecebido))
-    : 0n;
-
+  ? paraCentavos(valorRecebido)
+  : 0;
   // Calcula o troco.
-  const troco =
-    recebidoEmCentavos > total
-      ? recebidoEmCentavos - total
-      : 0n;
-
+  const troco = Math.max(recebidoEmCentavos - total, 0);
   // Verifica se o pagamento pode ser confirmado.
   const pagamentoValido =
     formaPagamento !== "" &&
@@ -98,8 +92,7 @@ export default function FecharConta({ solicitacao, onVoltar }) {
       setSalvando(true);
       setErroPagamento("");
 
-    // Converte o total de centavos para uma string decimal.
-    const valorPagamento = `${total / 100n}.${String(total % 100n).padStart(2, "0")}`;
+    const valorPagamento = (total / 100).toFixed(2);
 
         // Envia a confirmação do pagamento para o Django.
     const resposta = await fetch(
@@ -224,9 +217,7 @@ export default function FecharConta({ solicitacao, onVoltar }) {
 
             {/* Produtos */}
             {itens.map((item) => {
-              const subtotal =
-                BigInt(paraCentavos(item.preco)) *
-                BigInt(item.quantidade);
+              const subtotal = paraCentavos(item.preco) * Number(item.quantidade);
 
               return (
                 <article
@@ -336,7 +327,7 @@ export default function FecharConta({ solicitacao, onVoltar }) {
               type="number"
               min="0"
               step="0.01"
-              placeholder="Ex.: 100,00"
+              placeholder="Ex.: 100.00"
               value={valorRecebido}
               onChange={(e) => {
                 setValorRecebido(e.target.value);
