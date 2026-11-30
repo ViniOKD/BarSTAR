@@ -12,6 +12,7 @@ PERMISSOES_POR_CARGO = {
         "confirmar_entrega",
         "ver_solicitacoes",
         "atender_solicitacoes",
+        "confirmar_pagamento",
     },
     Funcionario.Cargo.COZINHA: {
         "ver_pedidos",

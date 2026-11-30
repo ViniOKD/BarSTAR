@@ -506,6 +506,55 @@ class ComportamentoDasViewsTests(TestCase):
 
         self.assertEqual(resposta.status_code, 404)
 
+    # Confirmação de pagamento
+
+    def comanda_com_consumo(self):
+        comanda = self.criar_comanda()
+        pedido = Pedido.objects.create(comanda=comanda, cozinha=Cozinha.objects.get(pk=1))
+        ItensPedido.objects.create(pedido=pedido, item=self.criar_produto("Picanha"), preco="10.00", quantidade=1)
+        return comanda
+
+    def pagar(self, cliente):
+        return cliente.post(
+            f"/api/mesas/{self.mesa.id}/comanda/confirmar-pagamento/",
+            {"valor": "10.00", "forma_pagamento": "PIX"}, format="json",
+        )
+
+    def test_confirmar_pagamento_exige_login(self):
+        comanda = self.comanda_com_consumo()
+
+        resposta = self.pagar(self.tablet)
+
+        self.assertEqual(resposta.status_code, 403)
+        comanda.refresh_from_db()
+        self.assertTrue(comanda.ativa)
+        self.assertFalse(comanda.pagamentos.exists())
+
+    def test_confirmar_pagamento_negado_para_cozinha(self):
+        self.comanda_com_consumo()
+        cozinheiro = Funcionario.objects.create(
+            nome="Cozinheiro", tel="44999990003", cpf="33333333333", salario=0,
+            cargo=Funcionario.Cargo.COZINHA, gerente=self.gerente,
+        )
+        cozinha = APIClient()
+        cozinha.force_authenticate(cozinheiro)
+
+        resposta = self.pagar(cozinha)
+
+        self.assertEqual(resposta.status_code, 403)
+
+    def test_garcom_confirma_pagamento(self):
+        comanda = self.comanda_com_consumo()
+        garcom = APIClient()
+        garcom.force_authenticate(self.garcom)
+
+        resposta = self.pagar(garcom)
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertTrue(resposta.data["finalizada"])
+        comanda.refresh_from_db()
+        self.assertFalse(comanda.ativa)
+
 
 class TratamentoDeErrosTests(TestCase):
     def setUp(self):

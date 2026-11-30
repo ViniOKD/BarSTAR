@@ -732,6 +732,10 @@ class RecomendacoesClienteView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
     
 class ConfirmarPagamentoView(APIView):
+    # Só quem fecha a conta (garçom ou gerente) registra pagamentos.
+    permission_classes = [PermissaoDoCargo]
+    permissoes_por_metodo = {"POST": "confirmar_pagamento"}
+
     def post(self,request,id_mesa):
         serializer = PagamentoSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
