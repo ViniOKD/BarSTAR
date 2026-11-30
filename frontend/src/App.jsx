@@ -281,7 +281,8 @@ export default function App() {
     if (!estaNaAreaGarcom) return;
     async function buscarSolicitacoes() {
       try {
-        const resposta = await fetch("/api/solicitacoes/");
+        // O contador só precisa das pendentes, não do histórico inteiro.
+        const resposta = await fetch("/api/solicitacoes/?status=PENDENTE");
 
         if (!resposta.ok) {
           throw new Error("Não foi possível consultar as solicitações.");
