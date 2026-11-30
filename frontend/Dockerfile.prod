@@ -1,0 +1,15 @@
+# etapa 1: gera os arquivos estáticos do React
+FROM node:24-bookworm-slim AS build
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+RUN npm ci
+
+COPY . .
+RUN npm run build
+
+# etapa 2: o Caddy serve o React e repassa /api, /admin, /media e /static para o Django
+FROM caddy:2
+
+COPY --from=build /app/dist /srv/www

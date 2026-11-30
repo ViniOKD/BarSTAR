@@ -178,3 +178,51 @@ senhas de um banco já inicializado.
 
 O proxy `/api` está configurado no servidor de desenvolvimento
 do Vite. 
+
+## Deploy no servidor (VPS)
+
+O arquivo `compose.prod.yaml` sobe o sistema em uma VPS com HTTPS.
+O React é compilado e servido pelo Caddy, que também gera o
+certificado e repassa `/api`, `/admin`, `/media` e `/static`
+para o Django. O Django continua com `DEBUG=True` e `runserver`,
+pois o objetivo é um ambiente de testes.
+
+
+Na VPS, com Docker instalado e as portas 80 e 443 liberadas:
+
+```bash
+git clone <URL_DO_REPOSITORIO> BarSTAR
+cd BarSTAR
+git checkout deploy/producao
+cp .env.example .env
+```
+
+No `.env`, troque as senhas e ajuste o domínio:
+
+```
+DOMINIO=barstar.seudominio.com
+DJANGO_ALLOWED_HOSTS=barstar.seudominio.com,localhost,127.0.0.1
+DJANGO_CSRF_TRUSTED_ORIGINS=https://barstar.seudominio.com
+```
+
+Inicie os serviços e crie o gerente:
+
+```bash
+docker compose -f compose.prod.yaml up -d --build
+docker compose -f compose.prod.yaml exec backend python manage.py createsuperuser
+```
+
+As migrações são aplicadas sempre que o backend inicia.
+
+Para atualizar depois de novas alterações:
+
+```bash
+git pull
+docker compose -f compose.prod.yaml up -d --build
+```
+
+Logs do HTTPS e do Django:
+
+```bash
+docker compose -f compose.prod.yaml logs -f web backend
+```

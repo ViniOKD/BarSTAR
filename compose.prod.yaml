@@ -1,0 +1,83 @@
+# uso no servidor: docker compose -f compose.prod.yaml up -d --build
+services:
+  db:
+    image: mysql:8.4
+
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?Defina MYSQL_DATABASE no .env}
+      MYSQL_USER: ${MYSQL_USER:?Defina MYSQL_USER no .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Defina MYSQL_PASSWORD no .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Defina MYSQL_ROOT_PASSWORD no .env}
+
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$${MYSQL_PASSWORD}"
+          mysql --protocol=TCP -h 127.0.0.1
+          -u "$${MYSQL_USER}" "$${MYSQL_DATABASE}"
+          -e "SELECT 1" >/dev/null 2>&1
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+    restart: unless-stopped
+
+  # API Django (sem porta exposta: só o Caddy acessa)
+  backend:
+    build: ./backend
+
+    env_file:
+      - .env
+
+    environment:
+      MYSQL_HOST: db
+      MYSQL_PORT: "3306"
+
+    # aplica as migrações e inicia o servidor
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+      python manage.py runserver 0.0.0.0:8000"
+
+    # guarda as imagens enviadas pelo gerente
+    volumes:
+      - media:/app/media
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+  # React compilado + HTTPS
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+
+    environment:
+      DOMINIO: ${DOMINIO:?Defina DOMINIO no .env}
+
+    ports:
+      - "80:80"
+      - "443:443"
+
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+    depends_on:
+      - backend
+
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  media:
+  caddy_data:
+  caddy_config:

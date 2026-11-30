@@ -1,0 +1,17 @@
+# o Caddy gera o certificado HTTPS automaticamente para o domínio definido em DOMINIO no .env
+{$DOMINIO} {
+	encode gzip
+
+	# rotas atendidas pelo Django (com DEBUG=True ele também serve /media e /static)
+	@django path /api/* /admin/* /media/* /static/*
+	handle @django {
+		reverse_proxy backend:8000
+	}
+
+	# o resto é o React; rotas desconhecidas caem no index.html
+	handle {
+		root * /srv/www
+		try_files {path} /index.html
+		file_server
+	}
+}

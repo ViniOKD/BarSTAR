@@ -30,6 +30,13 @@ ALLOWED_HOSTS = [
     if host.strip()
 ]
 
+# endereços com HTTPS de onde o login pode ser feito (ex: https://barstar.seudominio.com)
+CSRF_TRUSTED_ORIGINS = [
+    origem.strip()
+    for origem in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origem.strip()
+]
+
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
