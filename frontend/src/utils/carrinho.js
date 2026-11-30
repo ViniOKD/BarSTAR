@@ -1,4 +1,3 @@
-// Atualiza o cadastro e o preço, preservando quantidade, observações e identidade da linha
 export function atualizarPrecosCarrinho(itens, produtos) {
   const porId = new Map(produtos.map(produto => [produto.id, produto]));
   return itens.map(linha => {

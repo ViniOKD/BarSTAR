@@ -17,7 +17,7 @@ function ConfirmarRemocao({ promocao, removendo, erro, onCancelar, onConfirmar }
     if (!removendo) onCancelar();
   }} className="fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl bg-fundo p-6 text-header shadow-2xl backdrop:bg-black/60">
     <h2 id="titulo-remocao" className="mb-3 text-xl font-bold">Remover promoção?</h2>
-    <p id="descricao-remocao">Remover “{promocao.nome}” encerra sua aplicação nas próximas vendas. O histórico das vendas permanece preservado.</p>
+    <p id="descricao-remocao">Remover “{promocao.nome}” encerra sua aplicação nas próximas vendas.</p>
     {erro && <div role="alert" className="mt-4 rounded-md bg-red-100 p-3 text-red-800">
       <p>{erro.message}</p>
       {(erro.status === 401 || erro.status === 403) && <a href="/login" className="underline">Acessar login do gerente</a>}
@@ -110,7 +110,7 @@ export default function Promocoes() {
       <h1 className="font-header text-3xl font-bold">Promoções</h1>
       <button type="button" onClick={() => abrirFormulario()} disabled={carregando || Boolean(erroLista)} className="rounded-md bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-800 disabled:opacity-60">Nova promoção</button>
     </div>
-    <p className="mb-4 text-sm">Percentual comum aos produtos selecionados. Horários de São Paulo (America/Sao_Paulo).</p>
+    <p className="mb-4 text-sm">Percentual comum aos produtos selecionados.</p>
     {mensagem && <p role="status" className="mb-4 rounded-md bg-emerald-100 p-3 text-emerald-900">{mensagem}</p>}
     {carregando ? <p role="status">Carregando promoções e produtos…</p> : erroLista ? <div role="alert" className="rounded-md bg-red-100 p-4 text-red-800">
       <p>{erroLista.message}</p>

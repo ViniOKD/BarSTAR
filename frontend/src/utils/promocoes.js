@@ -4,7 +4,6 @@ import { calcularPrecoPromocional, deCentavos, paraCentavos } from "./valores.js
 const FUSO = "America/Sao_Paulo";
 
 // Data da API -> valor do campo datetime-local ("2026-11-12T20:00").
-// O formato sueco (sv-SE) já escreve a data como AAAA-MM-DD HH:MM.
 export function dataParaCampo(valor) {
   const texto = new Date(valor).toLocaleString("sv-SE", { timeZone: FUSO, dateStyle: "short", timeStyle: "short" });
   return texto.replace(" ", "T");

@@ -29,14 +29,12 @@ export function FormAberturaComanda({ aoSucesso }) {
   }
 
   useEffect(() => {
-
     // Redirecionamento se a comanda já estiver aberta
     const comandaAtiva = localStorage.getItem('comandaAtiva');
     if (comandaAtiva === 'true') {
       window.location.href = '/cardapio'; 
       return;
     }
-
     // Lógica de Identificação da Mesa 
     // COMO CONFIGURAR O TABLET: O gerente deve acessar o sistema pela primeira vez
     // passando o número da mesa na URL do tablet (ex: http://localhost:5173/?mesa=5).
@@ -45,12 +43,11 @@ export function FormAberturaComanda({ aoSucesso }) {
       // Limpa a URL para o cliente não ver o parâmetro
       window.history.replaceState(null, '', window.location.pathname);
 
-      // Troca o número pelo id da mesa, que é o que as rotas da API usam.
       fetch(`/api/mesas/numero/${parseInt(numeroNaUrl, 10)}/`)
         .then(async (resposta) => {
           const dados = await resposta.json();
           if (resposta.ok) {
-            // O tablet sabe sempre a qual mesa pertence mesmo que reiniciado
+            // O tablet sabe sempre a qual mesa pertence mesm o que reiniciado
             guardarMesa(dados.id, dados.numero_mesa);
           } else {
             localStorage.removeItem('id_mesa_tablet');
@@ -73,7 +70,7 @@ export function FormAberturaComanda({ aoSucesso }) {
         })
         .catch(() => {});
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, []);
   // Contagem regressiva do popup de confirmação
   useEffect(() => {
@@ -87,7 +84,6 @@ export function FormAberturaComanda({ aoSucesso }) {
 
     const timer = setTimeout(() => setSegundos((s) => s - 1), 1000);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mostrarConfirmacao, segundos]);
 
 

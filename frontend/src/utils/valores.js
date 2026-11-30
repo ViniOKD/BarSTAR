@@ -1,5 +1,4 @@
 // Os preços chegam da API como texto ("12.50"). As contas são feitas em centavos
-// inteiros, porque somar valores como 0.1 + 0.2 em ponto flutuante dá erro.
 
 // "12.50" -> 1250
 export function paraCentavos(valor) {
@@ -11,7 +10,6 @@ export function deCentavos(centavos) {
   return (centavos / 100).toFixed(2);
 }
 
-// Calcula o preço com desconto usando a mesma regra do backend:
 // percentual com até duas casas decimais e meio centavo arredondado para cima.
 export function calcularPrecoPromocional(preco, percentual) {
   const original = paraCentavos(preco);

@@ -9,9 +9,6 @@ from rest_framework.exceptions import NotFound, ValidationError
 from core.models import Comanda, Mesa
 from .mesas import erro_de_reserva_na_abertura, tem_comanda_ativa
 
-# Fachada das comandas: as views chamam estas funções e não precisam saber
-# de bloqueios, transações ou das regras de mesa e reserva.
-
 MESA_INEXISTENTE = "Mesa informada não existe no sistema."
 
 

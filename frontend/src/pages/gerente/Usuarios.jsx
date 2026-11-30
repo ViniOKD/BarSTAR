@@ -55,7 +55,7 @@ export default function Usuarios() {
     setFormulario({ funcionario });
   }
 
-  // Troca o funcionário na lista pelo que voltou da API, ou acrescenta se for novo.
+  // troca o funcionário na lista pelo que voltou da API, ou acrescenta se for novo.
   function atualizarNaLista(salvo) {
     setFuncionarios((anteriores) => {
       const existe = anteriores.some((item) => item.id === salvo.id);

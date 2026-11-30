@@ -78,7 +78,6 @@ def obter_precos_atuais(itens, agora=None):
 
 
 def resumo_promocao(promocao):
-    # Dados da promoção que o cliente vê junto do preço; None quando não há promoção.
     if promocao is None:
         return None
 
