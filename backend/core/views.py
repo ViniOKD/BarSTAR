@@ -651,11 +651,11 @@ class DashboardGerenteView(APIView):
         data_fim = filtro.validated_data['data_fim']
         inicio = timezone.make_aware(datetime.combine(data_inicio, time.min))
         fim = timezone.make_aware(datetime.combine(data_fim, time.max))
+        # Dashboard compartilhado: todos os gerentes veem os dados de todas as mesas e produtos.
         comandas = Comanda.objects.filter(
-            Q(mesa__gerente=request.user),
             Q(data_abertura__range=(inicio, fim)) | Q(data_fechamento__range=(inicio, fim)),
         )
-        produtos = Item.objects.filter(gerente=request.user).values_list('id', 'nome')
+        produtos = Item.objects.values_list('id', 'nome')
         return Response(resumir_dashboard(comandas, produtos, data_inicio, data_fim))
 
 
@@ -666,8 +666,9 @@ class RelatorioVendasView(APIView):
         filtro = FiltroRelatorioSerializer(data=request.query_params)
         filtro.is_valid(raise_exception=True)
         dados = filtro.validated_data
+        # Relatório compartilhado: todos os gerentes veem as comandas de todas as mesas.
         comandas = Comanda.objects.filter(
-            mesa__gerente=request.user, ativa=False,
+            ativa=False,
             data_fechamento__range=(
                 timezone.make_aware(datetime.combine(dados['data_inicio'], time.min)),
                 timezone.make_aware(datetime.combine(dados['data_fim'], time.max)),
