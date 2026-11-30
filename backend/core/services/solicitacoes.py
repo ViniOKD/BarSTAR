@@ -25,6 +25,16 @@ def criar_solicitacao(*, comanda_id, tipo):
         if fechamento_pendente:
             raise FechamentoJaSolicitado()
 
+    # Chamar o garçom de novo enquanto ele não atendeu não cria outra solicitação.
+    if tipo == Solicitacao.TipoSolicitacao.ATENDIMENTO:
+        atendimento_pendente = Solicitacao.objects.filter(
+            comanda=comanda,
+            tipo=Solicitacao.TipoSolicitacao.ATENDIMENTO,
+            status=Solicitacao.StatusSolicitacao.PENDENTE,
+        ).first()
+        if atendimento_pendente is not None:
+            return atendimento_pendente
+
     return Solicitacao.objects.create(comanda=comanda, tipo=tipo)
 
 

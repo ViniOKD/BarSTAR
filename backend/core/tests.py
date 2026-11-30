@@ -216,13 +216,25 @@ class ComportamentoDasViewsTests(TestCase):
         self.assertEqual(resposta.status_code, 409)
         self.assertEqual(resposta.data["erro"], "Já existe uma solicitação de fechamento pendente para esta comanda.")
 
-    def test_atendimento_pode_repetir(self):
+    def test_atendimento_repetido_nao_duplica(self):
         comanda = self.criar_comanda()
-        self.solicitar(comanda, "ATENDIMENTO")
+        primeira = self.solicitar(comanda, "ATENDIMENTO")
 
         resposta = self.solicitar(comanda, "ATENDIMENTO")
 
         self.assertEqual(resposta.status_code, 201)
+        self.assertEqual(resposta.data["id"], primeira.data["id"])
+        self.assertEqual(comanda.solicitacoes.count(), 1)
+
+    def test_atendimento_pode_ser_chamado_de_novo_depois_de_atendido(self):
+        comanda = self.criar_comanda()
+        primeira = self.solicitar(comanda, "ATENDIMENTO")
+        self.gerencia.patch(f"/api/solicitacoes/{primeira.data['id']}/atender/")
+
+        resposta = self.solicitar(comanda, "ATENDIMENTO")
+
+        self.assertEqual(resposta.status_code, 201)
+        self.assertNotEqual(resposta.data["id"], primeira.data["id"])
 
     def test_atender_solicitacao(self):
         solicitacao = Solicitacao.objects.create(comanda=self.criar_comanda(), tipo="ATENDIMENTO")
@@ -554,6 +566,18 @@ class ComportamentoDasViewsTests(TestCase):
         self.assertTrue(resposta.data["finalizada"])
         comanda.refresh_from_db()
         self.assertFalse(comanda.ativa)
+
+    def test_pagamento_final_encerra_solicitacoes_pendentes(self):
+        comanda = self.comanda_com_consumo()
+        Solicitacao.objects.create(comanda=comanda, tipo="ATENDIMENTO")
+        Solicitacao.objects.create(comanda=comanda, tipo="FECHAMENTO")
+        garcom = APIClient()
+        garcom.force_authenticate(self.garcom)
+
+        resposta = self.pagar(garcom)
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertFalse(comanda.solicitacoes.filter(status="PENDENTE").exists())
 
 
 class TratamentoDeErrosTests(TestCase):

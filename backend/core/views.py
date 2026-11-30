@@ -795,9 +795,9 @@ class ConfirmarPagamentoView(APIView):
                 comanda.valor_total = total_comanda
                 comanda.save(update_fields=['ativa','data_fechamento','valor_total'])
 
-                # Marca a solicitação de fechamento como atendida
+                # Com a comanda encerrada, nenhuma solicitação dela continua pendente
+                # (fechamento e chamadas de garçom não atendidas).
                 Solicitacao.objects.filter(comanda=comanda,
-                    tipo=Solicitacao.TipoSolicitacao.FECHAMENTO,
                     status=Solicitacao.StatusSolicitacao.PENDENTE
                 ).update(status=Solicitacao.StatusSolicitacao.ATENDIDA)
 
