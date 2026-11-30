@@ -1,5 +1,16 @@
 # BARStar
 
+## Acesso online
+
+O sistema está disponível para testes em:
+**https://barstar.netzach.work**
+
+Gerente de teste:
+
+| CPF | Senha |
+| --- | --- |
+| `12345678910` | `Teste@123` |
+
 ## Tecnologias
 
 - React + Vite
@@ -226,3 +237,4 @@ Logs do HTTPS e do Django:
 ```bash
 docker compose -f compose.prod.yaml logs -f web backend
 ```
+
