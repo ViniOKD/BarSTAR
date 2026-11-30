@@ -3,9 +3,6 @@ from rest_framework.exceptions import APIException, ValidationError
 
 from core.models import Comanda, Solicitacao
 
-# Fachada das solicitações que o cliente faz pelo tablet e o garçom atende.
-
-
 class FechamentoJaSolicitado(APIException):
     status_code = 409
     default_detail = {"erro": "Já existe uma solicitação de fechamento pendente para esta comanda."}

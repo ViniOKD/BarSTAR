@@ -1,11 +1,13 @@
+from datetime import datetime, time
+
 from django.db import transaction
+from django.db.models import F
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework.exceptions import NotFound, ValidationError
 
 from core.models import Comanda, Mesa
 from .mesas import erro_de_reserva_na_abertura, tem_comanda_ativa
-
-# Fachada das comandas: as views chamam estas funções e não precisam saber
-# de bloqueios, transações ou das regras de mesa e reserva.
 
 MESA_INEXISTENTE = "Mesa informada não existe no sistema."
 
@@ -50,16 +52,28 @@ def buscar_comanda_ativa(*, id_mesa):
     return mesa, comanda
 
 
-def filtrar_historico(*, data_inicio=None, data_fim=None, numero_mesa=None, garcom=None):
-    # Comandas do histórico do gerente, da abertura mais recente para a mais antiga.
-    comandas = Comanda.objects.all()
+def _data_do_filtro(valor, campo):
+    try:
+        data = parse_date(valor)
+    except ValueError:  # formato certo, mas dia inexistente (ex.: 2026-02-30)
+        data = None
+    if data is None:
+        raise ValidationError({campo: "Data inválida. Use o formato AAAA-MM-DD."})
+    return data
 
+
+def filtrar_historico(*, data_inicio=None, data_fim=None, numero_mesa=None, garcom=None):
+    # Comandas já fechadas, do fechamento mais recente para o mais antigo.
+    comandas = Comanda.objects.filter(ativa=False)
+
+    # As datas do filtro são dias no fuso local do bar, como no relatório de vendas.
     if data_inicio:
-        comandas = comandas.filter(data_abertura__gte=data_inicio)
+        inicio = timezone.make_aware(datetime.combine(_data_do_filtro(data_inicio, "data_inicio"), time.min))
+        comandas = comandas.filter(data_fechamento__gte=inicio)
 
     if data_fim:
-        # TODO: filtrar por data_fechamento quando o fechamento da comanda existir.
-        comandas = comandas.filter(data_abertura__lte=f"{data_fim} 23:59:59")
+        fim = timezone.make_aware(datetime.combine(_data_do_filtro(data_fim, "data_fim"), time.max))
+        comandas = comandas.filter(data_fechamento__lte=fim)
 
     if numero_mesa:
         # O gerente filtra pelo número que vê na tela, não pelo id interno.
@@ -68,4 +82,4 @@ def filtrar_historico(*, data_inicio=None, data_fim=None, numero_mesa=None, garc
     if garcom:
         comandas = comandas.filter(garcom__nome__icontains=garcom)
 
-    return comandas.order_by("-data_abertura")
+    return comandas.order_by(F("data_fechamento").desc(nulls_last=True), "-data_abertura")

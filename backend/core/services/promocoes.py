@@ -49,6 +49,7 @@ def salvar_promocao(*, usuario, dados, promocao_id=None):
         anteriores = list(promocao.itens_promocao.values_list("item_id", flat=True))
 
     ids = dados.get("itens", anteriores)
+
     if not ids:
         raise ValidationError({"itens": "Selecione pelo menos um produto."})
     if len(ids) != len(set(ids)):

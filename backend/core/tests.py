@@ -1,11 +1,15 @@
 import datetime as dt
+from decimal import Decimal
 
 from django.db.migrations.loader import MigrationLoader
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from .models import Categoria, Comanda, Cozinha, Funcionario, Gerente, Item, ItensPedido, Mesa, Pedido, Reserva, Solicitacao
+from .models import (
+    Categoria, Comanda, Cozinha, Funcionario, Gerente, Item, ItensPedido, ItensPromocao, Mesa, Pedido, Promocao,
+    Reserva, Solicitacao,
+)
 
 
 class MigracoesTests(SimpleTestCase):
@@ -348,7 +352,7 @@ class ComportamentoDasViewsTests(TestCase):
     # Histórico
 
     def test_historico_filtra_por_garcom_e_data(self):
-        self.criar_comanda(ativa=False)
+        self.criar_comanda(ativa=False, data_fechamento=timezone.now())
         hoje = timezone.localdate().isoformat()
 
         resposta = self.gerencia.get(
@@ -358,6 +362,198 @@ class ComportamentoDasViewsTests(TestCase):
 
         self.assertEqual(len(resposta.data), 1)
         self.assertEqual(len(vazia.data), 0)
+
+    def test_historico_filtra_pela_data_de_fechamento(self):
+        # Aberta ontem e fechada hoje: conta como hoje, não como ontem.
+        agora = timezone.now()
+        comanda = self.criar_comanda(ativa=False, data_fechamento=agora)
+        Comanda.objects.filter(id=comanda.id).update(data_abertura=agora - dt.timedelta(days=1))
+        hoje = timezone.localdate()
+        ontem = (hoje - dt.timedelta(days=1)).isoformat()
+
+        de_hoje = self.gerencia.get(
+            "/api/historico/comandas/", {"data_inicio": hoje.isoformat(), "data_fim": hoje.isoformat()},
+        )
+        de_ontem = self.gerencia.get("/api/historico/comandas/", {"data_inicio": ontem, "data_fim": ontem})
+
+        self.assertEqual([c["id"] for c in de_hoje.data], [comanda.id])
+        self.assertEqual(len(de_ontem.data), 0)
+
+    def test_historico_ignora_comandas_ativas(self):
+        self.criar_comanda(ativa=True)
+
+        resposta = self.gerencia.get("/api/historico/comandas/")
+
+        self.assertEqual(len(resposta.data), 0)
+
+    def test_historico_ordena_pelo_fechamento_mais_recente(self):
+        agora = timezone.now()
+        antiga = self.criar_comanda(ativa=False, data_fechamento=agora - dt.timedelta(hours=2))
+        recente = self.criar_comanda(ativa=False, data_fechamento=agora)
+        # A mais recente no fechamento foi aberta antes da outra.
+        Comanda.objects.filter(id=recente.id).update(data_abertura=agora - dt.timedelta(hours=5))
+
+        resposta = self.gerencia.get("/api/historico/comandas/")
+
+        self.assertEqual([c["id"] for c in resposta.data], [recente.id, antiga.id])
+
+    def test_historico_rejeita_data_invalida(self):
+        for valor in ("ontem", "2026-02-30"):
+            resposta = self.gerencia.get("/api/historico/comandas/", {"data_inicio": valor})
+
+            self.assertEqual(resposta.status_code, 400)
+            self.assertIn("data_inicio", resposta.data)
+
+    # Envio de pedido
+
+    def criar_produto(self, nome, tipo=Categoria.TipoCategoria.PRATO, preco="10.00", **extra):
+        categoria, _ = Categoria.objects.get_or_create(nome=f"Categoria {tipo}", tipo_categoria=tipo)
+        return Item.objects.create(
+            nome=nome, preco_unitario=preco, peso=300, tempo_preparo_minutos=15,
+            categoria=categoria, gerente=self.gerente, **extra,
+        )
+
+    def criar_promocao(self, item, desconto=20):
+        agora = timezone.now()
+        promocao = Promocao.objects.create(
+            nome="Happy hour", desconto_percentual=desconto, gerente=self.gerente,
+            data_inicio=agora - dt.timedelta(hours=1), data_fim=agora + dt.timedelta(hours=1),
+        )
+        ItensPromocao.objects.create(item=item, promocao=promocao)
+        return promocao
+
+    def enviar(self, comanda, *linhas):
+        itens = [
+            {"item_id": item.id, "quantidade": quantidade, "preco_esperado": preco, "observacoes": obs}
+            for item, quantidade, preco, obs in linhas
+        ]
+        return self.tablet.post(
+            "/api/enviar-pedido/", {"comanda_id": comanda.id, "itens": itens}, format="json",
+        )
+
+    def test_enviar_pedido_separa_por_cozinha(self):
+        comanda = self.criar_comanda()
+        prato = self.criar_produto("Picanha", preco="50.00")
+        bebida = self.criar_produto("Suco", tipo=Categoria.TipoCategoria.BEBIDA, preco="8.00", teor_alcoolico=0, volume_ml=300)
+
+        resposta = self.enviar(comanda, (prato, 2, "50.00", "ao ponto"), (bebida, 1, "8.00", ""))
+
+        self.assertEqual(resposta.status_code, 201)
+        self.assertEqual(
+            sorted(p["cozinha"] for p in resposta.data["pedidos"]), ["Cozinha Principal", "Cozinha do Bar"],
+        )
+        self.assertEqual(Pedido.objects.filter(comanda=comanda).count(), 2)
+        registrado = ItensPedido.objects.get(item=prato)
+        self.assertEqual(registrado.pedido.cozinha_id, 1)
+        self.assertEqual(registrado.quantidade, 2)
+        self.assertEqual(registrado.observacoes, "ao ponto")
+        self.assertEqual(registrado.preco, Decimal("50.00"))
+        self.assertEqual(registrado.nome_item_registrado, "Picanha")
+        self.assertIsNone(registrado.promocao_aplicada)
+        self.assertEqual(ItensPedido.objects.get(item=bebida).pedido.cozinha_id, 2)
+
+    def test_enviar_pedido_registra_promocao_vigente(self):
+        comanda = self.criar_comanda()
+        prato = self.criar_produto("Picanha", preco="10.00")
+        promocao = self.criar_promocao(prato, desconto=20)
+
+        resposta = self.enviar(comanda, (prato, 1, "8.00", ""))
+
+        self.assertEqual(resposta.status_code, 201)
+        registrado = ItensPedido.objects.get(item=prato)
+        self.assertEqual(registrado.preco, Decimal("8.00"))
+        self.assertEqual(registrado.preco_original, Decimal("10.00"))
+        self.assertEqual(registrado.promocao_aplicada, promocao)
+        self.assertEqual(registrado.nome_promocao_registrada, "Happy hour")
+
+    def test_enviar_pedido_com_preco_alterado(self):
+        comanda = self.criar_comanda()
+        sem_promocao = self.criar_produto("Picanha", preco="10.00")
+        com_promocao = self.criar_produto("Costela", preco="20.00")
+        promocao = self.criar_promocao(com_promocao, desconto=20)
+
+        resposta = self.enviar(comanda, (sem_promocao, 1, "9.00", ""), (com_promocao, 1, "20.00", ""))
+
+        self.assertEqual(resposta.status_code, 409)
+        dados = resposta.json()
+        self.assertEqual(dados["codigo"], "PRECO_ALTERADO")
+        self.assertEqual(dados["itens_atualizados"], [
+            {"indice": 0, "item_id": sem_promocao.id, "preco_esperado": "9.00",
+             "preco_atual": "10.00", "promocao_atual": None},
+            {"indice": 1, "item_id": com_promocao.id, "preco_esperado": "20.00",
+             "preco_atual": "16.00", "promocao_atual": {
+                 "id": promocao.id, "nome": "Happy hour", "desconto_percentual": 20.0,
+                 "data_fim": promocao.data_fim.isoformat(),
+             }},
+        ])
+        self.assertFalse(Pedido.objects.filter(comanda=comanda).exists())
+
+    def test_enviar_pedido_com_produto_indisponivel(self):
+        comanda = self.criar_comanda()
+        prato = self.criar_produto("Picanha", disponivel=False)
+
+        resposta = self.enviar(comanda, (prato, 1, "10.00", ""))
+
+        self.assertEqual(resposta.status_code, 400)
+        self.assertEqual(resposta.data["erro"], "O produto Picanha está indisponível.")
+        self.assertFalse(Pedido.objects.filter(comanda=comanda).exists())
+
+    def test_enviar_pedido_para_comanda_fechada(self):
+        comanda = self.criar_comanda(ativa=False)
+        prato = self.criar_produto("Picanha")
+
+        resposta = self.enviar(comanda, (prato, 1, "10.00", ""))
+
+        self.assertEqual(resposta.status_code, 404)
+
+    # Confirmação de pagamento
+
+    def comanda_com_consumo(self):
+        comanda = self.criar_comanda()
+        pedido = Pedido.objects.create(comanda=comanda, cozinha=Cozinha.objects.get(pk=1))
+        ItensPedido.objects.create(pedido=pedido, item=self.criar_produto("Picanha"), preco="10.00", quantidade=1)
+        return comanda
+
+    def pagar(self, cliente):
+        return cliente.post(
+            f"/api/mesas/{self.mesa.id}/comanda/confirmar-pagamento/",
+            {"valor": "10.00", "forma_pagamento": "PIX"}, format="json",
+        )
+
+    def test_confirmar_pagamento_exige_login(self):
+        comanda = self.comanda_com_consumo()
+
+        resposta = self.pagar(self.tablet)
+
+        self.assertEqual(resposta.status_code, 403)
+        comanda.refresh_from_db()
+        self.assertTrue(comanda.ativa)
+        self.assertFalse(comanda.pagamentos.exists())
+
+    def test_confirmar_pagamento_negado_para_cozinha(self):
+        self.comanda_com_consumo()
+        cozinheiro = Funcionario.objects.create(
+            nome="Cozinheiro", tel="44999990003", cpf="33333333333", salario=0,
+            cargo=Funcionario.Cargo.COZINHA, gerente=self.gerente,
+        )
+        cozinha = APIClient()
+        cozinha.force_authenticate(cozinheiro)
+
+        resposta = self.pagar(cozinha)
+
+        self.assertEqual(resposta.status_code, 403)
+
+    def test_garcom_confirma_pagamento(self):
+        comanda = self.comanda_com_consumo()
+        garcom = APIClient()
+        garcom.force_authenticate(self.garcom)
+
+        resposta = self.pagar(garcom)
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertTrue(resposta.data["finalizada"])
+        comanda.refresh_from_db()
+        self.assertFalse(comanda.ativa)
 
 
 class TratamentoDeErrosTests(TestCase):
