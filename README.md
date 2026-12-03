@@ -1,11 +1,32 @@
 # BARStar
 
+Sistema de gerenciamento de bar/restaurante desenvolvido como trabalho acadêmico para a disciplina de Construção de Software.
+
+O projeto teve como objetivo aplicar conceitos e práticas de desenvolvimento de software na construção de uma aplicação web para apoiar o gerenciamento das operações de um estabelecimento, reunindo funcionalidades administrativas e operacionais em um único sistema.
+
 ## Tecnologias
 
 - React + Vite
 - Python + Django
 - MySQL
 - Docker Compose
+
+
+## Autoria
+
+Projeto desenvolvido em equipe como parte da disciplina de Construção de Software.
+
+Integrantes:  
+
+Ana Maria Dutra Sanches
+
+Carlos Eduardo da Paixão Bravin
+
+Deborah Faccin Nascimento
+
+Eduarda Barragan da Silva
+
+Vinicius Taguchi Okada
 
 ## Pré-requisitos
 
